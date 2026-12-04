@@ -1,0 +1,18 @@
+# Секреты
+.env
+secrets/
+*.pem
+
+# Сборка
+/bin/
+/out/
+*.exe
+
+# IDE и ОС
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Тесты
+coverage.out

@@ -1,0 +1,27 @@
+package ports
+
+import (
+	"context"
+	"time"
+
+	"github.com/google/uuid"
+
+	"ActiveOne/internal/domain"
+)
+
+type EmployeeRepository interface {
+	GetByID(ctx context.Context, id int64) (*domain.Employee, error)
+	GetByLogin(ctx context.Context, login string) (*domain.Employee, error)
+	GetByIDs(ctx context.Context, ids []int64) ([]domain.Employee, error)
+}
+
+type RefreshTokenRepository interface {
+	Create(ctx context.Context, token *domain.RefreshToken) error
+	GetByHashForUpdate(ctx context.Context, tokenHash string) (*domain.RefreshToken, error)
+	MarkReplaced(ctx context.Context, id, replacedBy uuid.UUID, at time.Time) error
+	RevokeFamily(ctx context.Context, familyID uuid.UUID, at time.Time) error
+	RevokeAllForEmployee(ctx context.Context, employeeID int64, at time.Time) error
+	DeleteExpired(ctx context.Context, before time.Time) (int64, error)
+	// Transaction выполняет fn в одной транзакции; txRepo внутри fn работает в ней же.
+	Transaction(ctx context.Context, fn func(txRepo RefreshTokenRepository) error) error
+}
