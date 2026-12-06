@@ -9,6 +9,7 @@ var (
 	ErrUnauthorized       = errors.New("требуется авторизация")
 	ErrAccessDenied       = errors.New("недостаточно прав")
 	ErrInvalidCredentials = errors.New("неверный логин или пароль")
+	ErrEmployeeNotFound   = errors.New("сотрудник не найден")
 	ErrEmployeeInactive   = errors.New("сотрудник деактивирован")
 	ErrTokenInvalid       = errors.New("токен недействителен")
 	ErrTokenReused        = errors.New("токен уже использован, сессия отозвана")

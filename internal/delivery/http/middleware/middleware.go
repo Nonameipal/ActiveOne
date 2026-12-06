@@ -4,6 +4,7 @@ import (
 	"net"
 	"net/http"
 	"runtime/debug"
+	"slices"
 	"strings"
 
 	"ActiveOne/internal/configs"
@@ -30,6 +31,22 @@ func RecoverMiddleware(next http.Handler) http.Handler {
 			response.WriteJSON(w, http.StatusInternalServerError, response.CommonError{Error: "внутренняя ошибка сервера"})
 		}()
 		next.ServeHTTP(w, r)
+	})
+}
+
+// OriginCheckMiddleware защищает эндпоинты, которые работают по cookie (refresh, logout),
+// от запросов с чужих сайтов (CSRF). Пропускает запросы без Origin (не из браузера)
+// и запросы с доменов из AUTH_ALLOWED_ORIGINS. Если список пуст, проверка выключена.
+func OriginCheckMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		origin := r.Header.Get("Origin")
+		allowed := configs.AppSettings.AppParams.AllowedOrigins
+		if origin == "" || len(allowed) == 0 || slices.Contains(allowed, origin) {
+			next.ServeHTTP(w, r)
+			return
+		}
+		logger.GetLogger().Warn().Str("origin", origin).Str("path", r.URL.Path).Msg("request from disallowed origin")
+		response.WriteJSON(w, http.StatusForbidden, response.CommonError{Error: "запрос с недопустимого источника"})
 	})
 }
 

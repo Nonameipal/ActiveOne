@@ -20,7 +20,6 @@ type PostgresParams struct {
 type ADParams struct {
 	Server         string
 	Domain         string
-	SearchBase     string
 	TimeoutSeconds int
 }
 
@@ -29,6 +28,7 @@ type AuthParams struct {
 	ActiveKID             string
 	Issuer                string
 	Audience              string
+	JWKSURL               string
 	AccessTokenTtlMinutes int
 	RefreshTokenTtlDays   int
 }

@@ -1,12 +1,21 @@
+// Package keys загружает ключи подписи JWT и отдаёт их публичные части в формате JWKS.
+//
+// Формат каталога JWT_KEYS_DIR:
+//
+//	<kid>.pem      — приватный ключ RSA (openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048)
+//	<kid>.pub.pem  — только публичный ключ: старый ключ после ротации, токены им ещё проверяются
+//
+// kid берётся из имени файла. Подписываем ключом JWT_ACTIVE_KID, в JWKS отдаём все.
 package keys
 
 import (
-	"crypto/ed25519"
+	"crypto/rsa"
 	"crypto/x509"
 	"encoding/base64"
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"math/big"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -18,13 +27,13 @@ var kidPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
 
 type Key struct {
 	KID     string
-	Public  ed25519.PublicKey
-	Private ed25519.PrivateKey
+	Public  *rsa.PublicKey
+	Private *rsa.PrivateKey // nil у ключей из .pub.pem
 }
 
 type KeySet struct {
 	active Key
-	keys   []Key 
+	keys   []Key // активный первым, остальные по алфавиту kid
 }
 
 func (s *KeySet) ActiveKey() Key { return s.active }
@@ -35,7 +44,7 @@ func (s *KeySet) AllKeys() []Key {
 	return out
 }
 
-func (s *KeySet) PublicKey(kid string) (ed25519.PublicKey, bool) {
+func (s *KeySet) PublicKey(kid string) (*rsa.PublicKey, bool) {
 	for _, k := range s.keys {
 		if k.KID == kid {
 			return k.Public, true
@@ -46,11 +55,11 @@ func (s *KeySet) PublicKey(kid string) (ed25519.PublicKey, bool) {
 
 type JWK struct {
 	Kty string `json:"kty"`
-	Crv string `json:"crv"`
 	Kid string `json:"kid"`
 	Use string `json:"use"`
 	Alg string `json:"alg"`
-	X   string `json:"x"`
+	N   string `json:"n"`
+	E   string `json:"e"`
 }
 
 type JWKS struct {
@@ -61,12 +70,12 @@ func (s *KeySet) JWKS() JWKS {
 	out := JWKS{Keys: make([]JWK, 0, len(s.keys))}
 	for _, k := range s.keys {
 		out.Keys = append(out.Keys, JWK{
-			Kty: "OKP",
-			Crv: "Ed25519",
+			Kty: "RSA",
 			Kid: k.KID,
 			Use: "sig",
-			Alg: "EdDSA",
-			X:   base64.RawURLEncoding.EncodeToString(k.Public),
+			Alg: "RS256",
+			N:   base64.RawURLEncoding.EncodeToString(k.Public.N.Bytes()),
+			E:   base64.RawURLEncoding.EncodeToString(big.NewInt(int64(k.Public.E)).Bytes()),
 		})
 	}
 	return out
@@ -142,6 +151,8 @@ func LoadKeys(dir, activeKID string) (*KeySet, error) {
 	return set, nil
 }
 
+const minRSABits = 2048
+
 func parsePrivate(kid string, data []byte) (Key, error) {
 	block, _ := pem.Decode(data)
 	if block == nil || block.Type != "PRIVATE KEY" {
@@ -151,11 +162,14 @@ func parsePrivate(kid string, data []byte) (Key, error) {
 	if err != nil {
 		return Key{}, fmt.Errorf("parse private key: %w", err)
 	}
-	priv, ok := raw.(ed25519.PrivateKey)
+	priv, ok := raw.(*rsa.PrivateKey)
 	if !ok {
-		return Key{}, fmt.Errorf("expected Ed25519 private key, got %T", raw)
+		return Key{}, fmt.Errorf("expected RSA private key, got %T", raw)
 	}
-	return Key{KID: kid, Private: priv, Public: priv.Public().(ed25519.PublicKey)}, nil
+	if priv.N.BitLen() < minRSABits {
+		return Key{}, fmt.Errorf("RSA key must be at least %d bits, got %d", minRSABits, priv.N.BitLen())
+	}
+	return Key{KID: kid, Private: priv, Public: &priv.PublicKey}, nil
 }
 
 func parsePublic(kid string, data []byte) (Key, error) {
@@ -167,9 +181,9 @@ func parsePublic(kid string, data []byte) (Key, error) {
 	if err != nil {
 		return Key{}, fmt.Errorf("parse public key: %w", err)
 	}
-	pub, ok := raw.(ed25519.PublicKey)
+	pub, ok := raw.(*rsa.PublicKey)
 	if !ok {
-		return Key{}, fmt.Errorf("expected Ed25519 public key, got %T", raw)
+		return Key{}, fmt.Errorf("expected RSA public key, got %T", raw)
 	}
 	return Key{KID: kid, Public: pub}, nil
 }

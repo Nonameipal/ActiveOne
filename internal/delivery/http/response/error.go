@@ -23,6 +23,7 @@ func HandleError(w http.ResponseWriter, err error) {
 		errors.Is(err, errs.ErrTokenReused):
 		WriteJSON(w, http.StatusUnauthorized, CommonError{Error: err.Error()})
 	case errors.Is(err, errs.ErrAccessDenied),
+		errors.Is(err, errs.ErrEmployeeNotFound),
 		errors.Is(err, errs.ErrEmployeeInactive):
 		WriteJSON(w, http.StatusForbidden, CommonError{Error: err.Error()})
 	case errors.Is(err, errs.ErrNotFound):

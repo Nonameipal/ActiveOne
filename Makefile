@@ -1,38 +1,20 @@
 KID ?= 2026-12-key1
-COMPOSE_DEV = docker compose -f docker-compose.yml -f docker-compose.dev.yml
-
-.PHONY: run build test vet tidy keys up up-dev down logs
 
 run:
-	go run ./cmd
-
-build:
-	go build -o bin/auth-service ./cmd
+	go run ./cmd/main.go
 
 test:
-	go test ./...
+	go test -v -count=1 ./...
 
-vet:
-	go vet ./...
-
-tidy:
-	go mod tidy
-
+build:
+	go build -o app.exe ./cmd/main.go
 
 keys:
 	mkdir -p secrets/jwt
-	openssl genpkey -algorithm ED25519 -out secrets/jwt/$(KID).pem
-	@echo "created secrets/jwt/$(KID).pem"
+	openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out secrets/jwt/$(KID).pem
 
-up:
+docker-build:
 	docker compose up -d --build
 
-# БД и сервис открыты на 127.0.0.1 для локальной отладки
-up-dev:
-	$(COMPOSE_DEV) up -d --build
-
-down:
-	docker compose down
-
-logs:
-	docker compose logs -f auth-service
+docker-dev:
+	docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build

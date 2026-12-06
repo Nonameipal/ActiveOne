@@ -12,10 +12,16 @@ import (
 
 	"ActiveOne/internal/configs"
 	delivery "ActiveOne/internal/delivery/http"
+	"ActiveOne/internal/delivery/http/handlers/auth"
+	"ActiveOne/internal/delivery/http/handlers/employee"
 	"ActiveOne/internal/delivery/http/handlers/system"
+	"ActiveOne/internal/delivery/http/middleware"
 	"ActiveOne/internal/infrastructure/database"
 	"ActiveOne/internal/keys"
+	"ActiveOne/internal/ldap"
 	"ActiveOne/internal/logger"
+	"ActiveOne/internal/repository"
+	"ActiveOne/internal/service"
 )
 
 func Run() error {
@@ -41,6 +47,21 @@ func Run() error {
 	}
 	defer database.CloseConnection(gormDB)
 
+	employeeRepo := repository.NewEmployeeRepository(gormDB)
+	refreshTokenRepo := repository.NewRefreshTokenRepository(gormDB)
+	tokenSvc := service.NewTokenService(keySet)
+	ldapClient := ldap.NewClient(configs.AppSettings.ADParams)
+	authSvc := service.NewAuthService(employeeRepo, refreshTokenRepo, tokenSvc, ldapClient)
+	authHandler := auth.NewAuthHandler(authSvc)
+	authMiddleware := middleware.NewAuthMiddleware(tokenSvc)
+
+	employeeSvc := service.NewEmployeeService(employeeRepo)
+	employeeHandler := employee.NewEmployeeHandler(employeeSvc)
+
+	directoryRepo := repository.NewDirectoryRepository(gormDB)
+	directorySvc := service.NewDirectoryService(directoryRepo)
+	directoryHandler := employee.NewDirectoryHandler(directorySvc)
+
 	healthHandler := system.NewHealthHandler(gormDB)
 	jwksHandler, err := system.NewJWKSHandler(keySet)
 	if err != nil {
@@ -48,9 +69,12 @@ func Run() error {
 	}
 
 	router := delivery.InitRoutes(delivery.Handlers{
-		Health: healthHandler,
-		JWKS:   jwksHandler,
-	})
+		Health:    healthHandler,
+		JWKS:      jwksHandler,
+		Auth:      authHandler,
+		Employee:  employeeHandler,
+		Directory: directoryHandler,
+	}, authMiddleware)
 
 	server := &http.Server{
 		Addr:              ":" + configs.AppSettings.AppParams.PortRun,

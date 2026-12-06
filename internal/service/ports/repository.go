@@ -12,7 +12,14 @@ import (
 type EmployeeRepository interface {
 	GetByID(ctx context.Context, id int64) (*domain.Employee, error)
 	GetByLogin(ctx context.Context, login string) (*domain.Employee, error)
-	GetByIDs(ctx context.Context, ids []int64) ([]domain.Employee, error)
+	GetPage(ctx context.Context, offset, limit int) ([]domain.Employee, int64, error)
+}
+
+type DirectoryRepository interface {
+	GetDepartments(ctx context.Context) ([]domain.Department, error)
+	// GetSubDepartments возвращает все подотделы или только подотделы отдела departmentID.
+	GetSubDepartments(ctx context.Context, departmentID *int64) ([]domain.SubDepartment, error)
+	GetPositions(ctx context.Context) ([]domain.Position, error)
 }
 
 type RefreshTokenRepository interface {

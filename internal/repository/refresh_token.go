@@ -32,7 +32,6 @@ func (r *refreshTokenRepo) Create(ctx context.Context, token *domain.RefreshToke
 	return r.db.WithContext(ctx).Omit("Employee").Create(token).Error
 }
 
-// GetByHashForUpdate блокирует строку до конца транзакции (SELECT ... FOR UPDATE).
 func (r *refreshTokenRepo) GetByHashForUpdate(ctx context.Context, tokenHash string) (*domain.RefreshToken, error) {
 	var t domain.RefreshToken
 	err := r.db.WithContext(ctx).

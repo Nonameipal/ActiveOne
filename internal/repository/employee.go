@@ -35,15 +35,17 @@ func (r *employeeRepo) GetByLogin(ctx context.Context, login string) (*domain.Em
 	return r.first(r.withRelations(ctx).Where("LOWER(login) = LOWER(?)", login))
 }
 
-func (r *employeeRepo) GetByIDs(ctx context.Context, ids []int64) ([]domain.Employee, error) {
-	if len(ids) == 0 {
-		return []domain.Employee{}, nil
+func (r *employeeRepo) GetPage(ctx context.Context, offset, limit int) ([]domain.Employee, int64, error) {
+	var total int64
+	if err := r.db.WithContext(ctx).Model(&domain.Employee{}).Count(&total).Error; err != nil {
+		return nil, 0, err
 	}
 	var employees []domain.Employee
-	if err := r.withRelations(ctx).Where("id IN ?", ids).Find(&employees).Error; err != nil {
-		return nil, err
+	err := r.withRelations(ctx).Order("id ASC").Offset(offset).Limit(limit).Find(&employees).Error
+	if err != nil {
+		return nil, 0, err
 	}
-	return employees, nil
+	return employees, total, nil
 }
 
 func (r *employeeRepo) first(query *gorm.DB) (*domain.Employee, error) {

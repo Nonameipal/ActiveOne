@@ -38,7 +38,7 @@ func (s *tokenService) IssueAccessToken(claims domain.TokenClaims) (string, time
 	claims.ID = uuid.NewString()
 
 	activeKey := s.keySet.ActiveKey()
-	token := jwt.NewWithClaims(jwt.SigningMethodEdDSA, claims)
+	token := jwt.NewWithClaims(jwt.SigningMethodRS256, claims)
 	token.Header["kid"] = activeKey.KID
 
 	signed, err := token.SignedString(activeKey.Private)
@@ -53,7 +53,7 @@ func (s *tokenService) ParseAccessToken(tokenString string) (*domain.TokenClaims
 	var claims domain.TokenClaims
 
 	_, err := jwt.ParseWithClaims(tokenString, &claims, s.publicKeyByKID,
-		jwt.WithValidMethods([]string{jwt.SigningMethodEdDSA.Alg()}),
+		jwt.WithValidMethods([]string{jwt.SigningMethodRS256.Alg()}),
 		jwt.WithIssuer(params.Issuer),
 		jwt.WithAudience(params.Audience),
 		jwt.WithExpirationRequired(),

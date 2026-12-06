@@ -43,7 +43,6 @@ func Load() error {
 		ADParams: ADParams{
 			Server:         required("AD_SERVER"),
 			Domain:         required("AD_DOMAIN"),
-			SearchBase:     required("AD_SEARCH_BASE"),
 			TimeoutSeconds: envInt("AD_TIMEOUT_SECONDS", 5),
 		},
 		AuthParams: AuthParams{
@@ -51,6 +50,7 @@ func Load() error {
 			ActiveKID:             required("JWT_ACTIVE_KID"),
 			Issuer:                envString("JWT_ISSUER", "auth-service"),
 			Audience:              envString("JWT_AUDIENCE", "internal"),
+			JWKSURL:               envString("JWT_JWKS_URL", "http://auth-service:8000/.well-known/jwks.json"),
 			AccessTokenTtlMinutes: envInt("ACCESS_TOKEN_TTL_MINUTES", 10),
 			RefreshTokenTtlDays:   envInt("REFRESH_TOKEN_TTL_DAYS", 14),
 		},
@@ -91,9 +91,9 @@ func envInt(key string, fallback int) int {
 func envBool(key string, fallback bool) bool {
 	value := strings.ToLower(strings.TrimSpace(os.Getenv(key)))
 	switch value {
-	case "true":
+	case "1", "true", "yes", "on":
 		return true
-	case "false":
+	case "0", "false", "no", "off":
 		return false
 	default:
 		return fallback

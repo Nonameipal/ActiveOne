@@ -7,7 +7,7 @@
 
 | Решение | Значение |
 |---|---|
-| Подпись токенов | EdDSA (Ed25519), ключи в `JWT_KEYS_DIR`, активный — `JWT_ACTIVE_KID` |
+| Подпись токенов | RS256 (RSA 2048), ключи в `JWT_KEYS_DIR`, активный — `JWT_ACTIVE_KID`; RS256 проверяется и в Go, и в .NET без доп. библиотек |
 | Access-токен | 10 минут, на фронте только в памяти |
 | Refresh-токен | 14 дней, httpOnly cookie `Secure; SameSite=Strict; Path=/auth`; в БД только sha256-хеш; повторное использование отзывает всю сессию |
 | iss / aud | `auth-service` / `internal` |
