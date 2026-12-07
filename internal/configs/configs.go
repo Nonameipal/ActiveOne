@@ -5,6 +5,8 @@ type AppParams struct {
 	Debug          bool
 	AllowedOrigins []string
 	TrustedProxies []string
+	ServiceAPIKey  string
+	EnableSwagger  bool
 }
 
 type PostgresParams struct {

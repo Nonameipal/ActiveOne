@@ -21,8 +21,6 @@ func InitGormDB(dsn string) (*gorm.DB, error) {
 	})
 }
 
-// RunMigrations создаёт таблицы по моделям. Порядок важен: сначала справочники,
-// потом таблицы, которые на них ссылаются.
 func RunMigrations(db *gorm.DB) error {
 	err := db.AutoMigrate(
 		&domain.Department{},
@@ -33,6 +31,9 @@ func RunMigrations(db *gorm.DB) error {
 	)
 	if err != nil {
 		return fmt.Errorf("auto migrate: %w", err)
+	}
+	if err := db.Exec("UPDATE employees SET user_id = gen_random_uuid()::text WHERE user_id IS NULL").Error; err != nil {
+		return fmt.Errorf("fill empty user_id: %w", err)
 	}
 	return nil
 }

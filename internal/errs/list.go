@@ -6,6 +6,7 @@ var (
 	ErrInvalidRequestBody = errors.New("некорректное тело запроса")
 	ErrNotFound           = errors.New("не найдено")
 	ErrAlreadyExists      = errors.New("уже существует")
+	ErrInUse              = errors.New("используется: есть привязанные записи")
 	ErrUnauthorized       = errors.New("требуется авторизация")
 	ErrAccessDenied       = errors.New("недостаточно прав")
 	ErrInvalidCredentials = errors.New("неверный логин или пароль")

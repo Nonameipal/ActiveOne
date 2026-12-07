@@ -5,6 +5,7 @@ import (
 	"errors"
 	"time"
 
+	authlib "github.com/Nonameipal/AO"
 	"github.com/google/uuid"
 
 	"ActiveOne/internal/configs"
@@ -14,8 +15,6 @@ import (
 	"ActiveOne/internal/service/ports"
 )
 
-// Если старый refresh-токен заменён меньше refreshGracePeriod назад, это, скорее всего,
-// одновременный запрос из второй вкладки, а не кража: выдаём только новый access-токен.
 const refreshGracePeriod = 20 * time.Second
 
 type authService struct {
@@ -78,6 +77,7 @@ func (s *authService) Refresh(ctx context.Context, refreshToken, userAgent, ip s
 				result, err = s.accessOnly(ctx, old.EmployeeID)
 				return err
 			}
+			// Токен уже использован или отозван: возможно, он украден. Закрываем всю сессию.
 			reused = true
 			return txRepo.RevokeFamily(ctx, old.FamilyID, now)
 		}
@@ -125,7 +125,7 @@ func (s *authService) LogoutAll(ctx context.Context, employeeID int64) error {
 	return s.refreshRepo.RevokeAllForEmployee(ctx, employeeID, time.Now())
 }
 
-// getActiveEmployee загружает сотрудника и проверяет, что он может войти.
+
 func (s *authService) getActiveEmployee(ctx context.Context, load func() (*domain.Employee, error)) (*domain.Employee, error) {
 	employee, err := load()
 	if errors.Is(err, errs.ErrNotFound) {
@@ -134,7 +134,7 @@ func (s *authService) getActiveEmployee(ctx context.Context, load func() (*domai
 	if err != nil {
 		return nil, err
 	}
-	if employee.UserID == nil || employee.Login == nil {
+	if employee.UserID == nil {
 		return nil, errs.ErrEmployeeNotFound
 	}
 	if !employee.IsActive {
@@ -208,10 +208,10 @@ func (s *authService) accessOnly(ctx context.Context, employeeID int64) (session
 	}}, nil
 }
 
-func claimsFor(e *domain.Employee) domain.TokenClaims {
-	claims := domain.TokenClaims{
+func claimsFor(e *domain.Employee) authlib.Claims {
+	claims := authlib.Claims{
 		EmployeeID:      e.ID,
-		Login:           *e.Login,
+		Login:           e.Login(),
 		FirstName:       e.FirstName,
 		LastName:        e.LastName,
 		Email:           e.Email,

@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"ActiveOne/internal/domain"
 	"ActiveOne/internal/errs"
@@ -30,9 +31,8 @@ func (r *employeeRepo) GetByID(ctx context.Context, id int64) (*domain.Employee,
 	return r.first(r.withRelations(ctx).Where("id = ?", id))
 }
 
-// Логин хранится как есть, сравнение без учёта регистра: AD регистр тоже не различает.
 func (r *employeeRepo) GetByLogin(ctx context.Context, login string) (*domain.Employee, error) {
-	return r.first(r.withRelations(ctx).Where("LOWER(login) = LOWER(?)", login))
+	return r.first(r.withRelations(ctx).Where("LOWER(split_part(email, '@', 1)) = LOWER(?)", login))
 }
 
 func (r *employeeRepo) GetPage(ctx context.Context, offset, limit int) ([]domain.Employee, int64, error) {
@@ -57,4 +57,32 @@ func (r *employeeRepo) first(query *gorm.DB) (*domain.Employee, error) {
 		return nil, err
 	}
 	return &e, nil
+}
+
+func (r *employeeRepo) Create(ctx context.Context, employee *domain.Employee) error {
+	return r.db.WithContext(ctx).Omit(clause.Associations).Create(employee).Error
+}
+
+func (r *employeeRepo) Update(ctx context.Context, employee *domain.Employee) error {
+	res := r.db.WithContext(ctx).
+		Model(&domain.Employee{ID: employee.ID}).
+		Select("first_name", "last_name", "email", "phone", "address",
+			"department_id", "sub_department_id", "position_id", "role", "is_active", "updated_at").
+		Omit(clause.Associations).
+		Updates(employee)
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected == 0 {
+		return errs.ErrNotFound
+	}
+	return nil
+}
+
+func (r *employeeRepo) LoginExists(ctx context.Context, login string, excludeID int64) (bool, error) {
+	var count int64
+	err := r.db.WithContext(ctx).Model(&domain.Employee{}).
+		Where("LOWER(split_part(email, '@', 1)) = LOWER(?) AND id <> ?", login, excludeID).
+		Count(&count).Error
+	return count > 0, err
 }

@@ -8,12 +8,11 @@ import (
 	"fmt"
 	"time"
 
+	authlib "github.com/Nonameipal/AO"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 
 	"ActiveOne/internal/configs"
-	"ActiveOne/internal/domain"
-	"ActiveOne/internal/errs"
 	"ActiveOne/internal/keys"
 	"ActiveOne/internal/service/ports"
 )
@@ -26,7 +25,7 @@ func NewTokenService(keySet *keys.KeySet) ports.TokenService {
 	return &tokenService{keySet: keySet}
 }
 
-func (s *tokenService) IssueAccessToken(claims domain.TokenClaims) (string, time.Time, error) {
+func (s *tokenService) IssueAccessToken(claims authlib.Claims) (string, time.Time, error) {
 	params := configs.AppSettings.AuthParams
 	now := time.Now()
 	expiresAt := now.Add(time.Duration(params.AccessTokenTtlMinutes) * time.Minute)
@@ -46,31 +45,6 @@ func (s *tokenService) IssueAccessToken(claims domain.TokenClaims) (string, time
 		return "", time.Time{}, fmt.Errorf("sign access token: %w", err)
 	}
 	return signed, expiresAt, nil
-}
-
-func (s *tokenService) ParseAccessToken(tokenString string) (*domain.TokenClaims, error) {
-	params := configs.AppSettings.AuthParams
-	var claims domain.TokenClaims
-
-	_, err := jwt.ParseWithClaims(tokenString, &claims, s.publicKeyByKID,
-		jwt.WithValidMethods([]string{jwt.SigningMethodRS256.Alg()}),
-		jwt.WithIssuer(params.Issuer),
-		jwt.WithAudience(params.Audience),
-		jwt.WithExpirationRequired(),
-	)
-	if err != nil {
-		return nil, fmt.Errorf("%w: %v", errs.ErrTokenInvalid, err)
-	}
-	return &claims, nil
-}
-
-func (s *tokenService) publicKeyByKID(token *jwt.Token) (interface{}, error) {
-	kid, _ := token.Header["kid"].(string)
-	publicKey, ok := s.keySet.PublicKey(kid)
-	if !ok {
-		return nil, fmt.Errorf("unknown kid %q", kid)
-	}
-	return publicKey, nil
 }
 
 func (s *tokenService) NewRefreshToken() (string, string, error) {

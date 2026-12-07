@@ -1,6 +1,10 @@
 package dto
 
-import "ActiveOne/internal/domain"
+import (
+	"encoding/json"
+
+	"ActiveOne/internal/domain"
+)
 
 type DepartmentResponse struct {
 	ID   int64  `json:"id"`
@@ -21,7 +25,7 @@ type PositionResponse struct {
 type EmployeeResponse struct {
 	ID            int64                  `json:"id"`
 	UserID        *string                `json:"userId"`
-	Login         *string                `json:"login"`
+	Login         string                 `json:"login"`
 	FirstName     string                 `json:"firstName"`
 	LastName      string                 `json:"lastName"`
 	Email         string                 `json:"email"`
@@ -45,7 +49,7 @@ func NewEmployeeResponse(e *domain.Employee) EmployeeResponse {
 	res := EmployeeResponse{
 		ID:        e.ID,
 		UserID:    e.UserID,
-		Login:     e.Login,
+		Login:     e.Login(),
 		FirstName: e.FirstName,
 		LastName:  e.LastName,
 		Email:     e.Email,
@@ -79,4 +83,62 @@ func NewSubDepartmentResponse(sd *domain.SubDepartment) SubDepartmentResponse {
 
 func NewPositionResponse(p *domain.Position) PositionResponse {
 	return PositionResponse{ID: p.ID, Title: p.Title}
+}
+
+// Nullable отличает «поле не прислали» (Set=false) от «прислали null» (Set=true, Value=nil).
+type Nullable[T any] struct {
+	Set   bool
+	Value *T
+}
+
+func (n *Nullable[T]) UnmarshalJSON(data []byte) error {
+	n.Set = true
+	if string(data) == "null" {
+		n.Value = nil
+		return nil
+	}
+	var value T
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	n.Value = &value
+	return nil
+}
+
+type CreateEmployeeRequest struct {
+	FirstName       string  `json:"firstName"`
+	LastName        string  `json:"lastName"`
+	Email           string  `json:"email"`
+	Phone           *string `json:"phone"`
+	Address         *string `json:"address"`
+	DepartmentID    int64   `json:"departmentId"`
+	SubDepartmentID *int64  `json:"subDepartmentId"`
+	PositionID      int64   `json:"positionId"`
+	Role            string  `json:"role"`
+}
+
+type UpdateEmployeeRequest struct {
+	FirstName       *string          `json:"firstName"`
+	LastName        *string          `json:"lastName"`
+	Email           *string          `json:"email"`
+	Phone           Nullable[string] `json:"phone" swaggertype:"string" extensions:"x-nullable"`
+	Address         Nullable[string] `json:"address" swaggertype:"string" extensions:"x-nullable"`
+	DepartmentID    *int64           `json:"departmentId"`
+	SubDepartmentID Nullable[int64]  `json:"subDepartmentId" swaggertype:"integer" extensions:"x-nullable"`
+	PositionID      *int64           `json:"positionId"`
+	Role            *string          `json:"role"`
+	IsActive        *bool            `json:"isActive"`
+}
+
+type DepartmentRequest struct {
+	Name string `json:"name"`
+}
+
+type SubDepartmentRequest struct {
+	Name         string `json:"name"`
+	DepartmentID int64  `json:"departmentId"`
+}
+
+type PositionRequest struct {
+	Title string `json:"title"`
 }

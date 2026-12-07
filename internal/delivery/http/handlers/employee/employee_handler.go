@@ -3,8 +3,9 @@ package employee
 import (
 	"net/http"
 
+	authlib "github.com/Nonameipal/AO"
+
 	"ActiveOne/internal/delivery/dto"
-	"ActiveOne/internal/delivery/http/middleware"
 	"ActiveOne/internal/delivery/http/response"
 	"ActiveOne/internal/errs"
 	"ActiveOne/internal/service"
@@ -22,13 +23,13 @@ func NewEmployeeHandler(svc ports.EmployeeService) *EmployeeHandler {
 // @Summary Мои данные
 // @Description Данные текущего сотрудника из БД. Доступно всем авторизованным.
 // @Tags Employees
-// @Security ApiKeyAuth
+// @Security BearerAuth
 // @Produce json
 // @Success 200 {object} dto.EmployeeResponse
 // @Failure 401 {object} response.CommonError
 // @Router /auth/me [get]
 func (h *EmployeeHandler) Me(w http.ResponseWriter, r *http.Request) {
-	claims, ok := middleware.ClaimsFromContext(r.Context())
+	claims, ok := authlib.ClaimsFromContext(r.Context())
 	if !ok {
 		response.HandleError(w, errs.ErrUnauthorized)
 		return
@@ -44,7 +45,8 @@ func (h *EmployeeHandler) Me(w http.ResponseWriter, r *http.Request) {
 // @Summary Сотрудник по ID
 // @Description Доступно: super_admin.
 // @Tags Employees
-// @Security ApiKeyAuth
+// @Security BearerAuth
+// @Security ServiceKey
 // @Produce json
 // @Param id path int true "ID сотрудника"
 // @Success 200 {object} dto.EmployeeResponse
@@ -69,7 +71,8 @@ func (h *EmployeeHandler) GetByID(w http.ResponseWriter, r *http.Request) {
 // @Summary Список сотрудников
 // @Description Все сотрудники по 20 на страницу, сортировка по ID. Доступно: super_admin.
 // @Tags Employees
-// @Security ApiKeyAuth
+// @Security BearerAuth
+// @Security ServiceKey
 // @Produce json
 // @Param page query int false "Номер страницы, с 1"
 // @Success 200 {object} dto.EmployeeListResponse
@@ -97,4 +100,49 @@ func (h *EmployeeHandler) GetAll(w http.ResponseWriter, r *http.Request) {
 		Page:     page,
 		PageSize: service.EmployeesPageSize,
 	})
+}
+
+// @Summary Добавить сотрудника
+// @Description userId генерируется, isActive = true, role по умолчанию basic. Доступно: super_admin или X-Service-Key.
+// @Tags Employees
+// @Security BearerAuth
+// @Security ServiceKey
+// @Accept json
+// @Produce json
+// @Param body body dto.CreateEmployeeRequest true "Сотрудник"
+// @Success 201 {object} dto.EmployeeResponse
+// @Failure 400 {object} response.CommonError
+// @Failure 409 {object} response.CommonError "Логин (часть email до @) уже занят"
+// @Router /auth/employees [post]
+func (h *EmployeeHandler) Create(w http.ResponseWriter, r *http.Request) {
+	var req dto.CreateEmployeeRequest
+	if !decode(w, r, &req) {
+		return
+	}
+	employee, err := h.svc.Create(r.Context(), req)
+	writeResult(w, http.StatusCreated, err, func() interface{} { return dto.NewEmployeeResponse(employee) })
+}
+
+// @Summary Изменить сотрудника
+// @Description Меняются только присланные поля. isActive=false запрещает вход и закрывает все сессии. Доступно: super_admin или X-Service-Key.
+// @Tags Employees
+// @Security BearerAuth
+// @Security ServiceKey
+// @Accept json
+// @Produce json
+// @Param id path int true "ID сотрудника"
+// @Param body body dto.UpdateEmployeeRequest true "Изменяемые поля"
+// @Success 200 {object} dto.EmployeeResponse
+// @Failure 400 {object} response.CommonError
+// @Failure 404 {object} response.CommonError
+// @Failure 409 {object} response.CommonError
+// @Router /auth/employees/{id} [patch]
+func (h *EmployeeHandler) Update(w http.ResponseWriter, r *http.Request) {
+	id, ok := parseID(w, r)
+	var req dto.UpdateEmployeeRequest
+	if !ok || !decode(w, r, &req) {
+		return
+	}
+	employee, err := h.svc.Update(r.Context(), id, req)
+	writeResult(w, http.StatusOK, err, func() interface{} { return dto.NewEmployeeResponse(employee) })
 }

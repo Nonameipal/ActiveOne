@@ -10,6 +10,8 @@ import (
 	"syscall"
 	"time"
 
+	authlib "github.com/Nonameipal/AO"
+
 	"ActiveOne/internal/configs"
 	delivery "ActiveOne/internal/delivery/http"
 	"ActiveOne/internal/delivery/http/handlers/auth"
@@ -23,6 +25,21 @@ import (
 	"ActiveOne/internal/repository"
 	"ActiveOne/internal/service"
 )
+
+// @title Auth Service API
+// @version 1.0
+// @description Вход сотрудников через Active Directory, токены и данные сотрудников для сервисов ActiveOne.
+// @BasePath /
+
+// @securityDefinitions.apikey BearerAuth
+// @in header
+// @name Authorization
+// @description Введите: Bearer <accessToken> (из /auth/login)
+
+// @securityDefinitions.apikey ServiceKey
+// @in header
+// @name X-Service-Key
+// @description Ключ внутреннего сервиса (SERVICE_API_KEY)
 
 func Run() error {
 	log := logger.GetLogger()
@@ -53,12 +70,16 @@ func Run() error {
 	ldapClient := ldap.NewClient(configs.AppSettings.ADParams)
 	authSvc := service.NewAuthService(employeeRepo, refreshTokenRepo, tokenSvc, ldapClient)
 	authHandler := auth.NewAuthHandler(authSvc)
-	authMiddleware := middleware.NewAuthMiddleware(tokenSvc)
-
-	employeeSvc := service.NewEmployeeService(employeeRepo)
-	employeeHandler := employee.NewEmployeeHandler(employeeSvc)
+	authMiddleware := authlib.NewWithKeys(authlib.Config{
+		Issuer:   authParams.Issuer,
+		Audience: authParams.Audience,
+	}, keySet)
 
 	directoryRepo := repository.NewDirectoryRepository(gormDB)
+
+	employeeSvc := service.NewEmployeeService(employeeRepo, directoryRepo, refreshTokenRepo)
+	employeeHandler := employee.NewEmployeeHandler(employeeSvc)
+
 	directorySvc := service.NewDirectoryService(directoryRepo)
 	directoryHandler := employee.NewDirectoryHandler(directorySvc)
 
@@ -74,7 +95,7 @@ func Run() error {
 		Auth:      authHandler,
 		Employee:  employeeHandler,
 		Directory: directoryHandler,
-	}, authMiddleware)
+	}, authMiddleware, middleware.NewAdminAccess(authMiddleware, configs.AppSettings.AppParams.ServiceAPIKey))
 
 	server := &http.Server{
 		Addr:              ":" + configs.AppSettings.AppParams.PortRun,

@@ -4,20 +4,18 @@ import (
 	"context"
 	"time"
 
+	authlib "github.com/Nonameipal/AO"
+
+	"ActiveOne/internal/delivery/dto"
 	"ActiveOne/internal/domain"
 )
 
 type TokenService interface {
-	// IssueAccessToken заполняет iss, aud, iat, exp, jti и подписывает токен активным ключом.
-	IssueAccessToken(claims domain.TokenClaims) (token string, expiresAt time.Time, err error)
-	ParseAccessToken(token string) (*domain.TokenClaims, error)
-	// NewRefreshToken возвращает токен для клиента и его sha256-хеш для БД.
+	IssueAccessToken(claims authlib.Claims) (token string, expiresAt time.Time, err error)
 	NewRefreshToken() (token, tokenHash string, err error)
 	HashRefreshToken(token string) string
 }
 
-// LoginResult — результат входа или обновления токенов.
-// RefreshToken пустой, если новый refresh-токен не выдавался (повторный запрос в льготный период).
 type LoginResult struct {
 	AccessToken         string
 	AccessTokenExpires  time.Time
@@ -28,14 +26,27 @@ type LoginResult struct {
 
 type EmployeeService interface {
 	GetByID(ctx context.Context, id int64) (*domain.Employee, error)
-	// GetPage возвращает страницу сотрудников (нумерация с 1) и общее количество.
 	GetPage(ctx context.Context, page int) ([]domain.Employee, int64, error)
+	Create(ctx context.Context, req dto.CreateEmployeeRequest) (*domain.Employee, error)
+	Update(ctx context.Context, id int64, req dto.UpdateEmployeeRequest) (*domain.Employee, error)
 }
 
 type DirectoryService interface {
 	GetDepartments(ctx context.Context) ([]domain.Department, error)
 	GetSubDepartments(ctx context.Context, departmentID *int64) ([]domain.SubDepartment, error)
 	GetPositions(ctx context.Context) ([]domain.Position, error)
+
+	CreateDepartment(ctx context.Context, req dto.DepartmentRequest) (*domain.Department, error)
+	UpdateDepartment(ctx context.Context, id int64, req dto.DepartmentRequest) (*domain.Department, error)
+	DeleteDepartment(ctx context.Context, id int64) error
+
+	CreateSubDepartment(ctx context.Context, req dto.SubDepartmentRequest) (*domain.SubDepartment, error)
+	UpdateSubDepartment(ctx context.Context, id int64, req dto.SubDepartmentRequest) (*domain.SubDepartment, error)
+	DeleteSubDepartment(ctx context.Context, id int64) error
+
+	CreatePosition(ctx context.Context, req dto.PositionRequest) (*domain.Position, error)
+	UpdatePosition(ctx context.Context, id int64, req dto.PositionRequest) (*domain.Position, error)
+	DeletePosition(ctx context.Context, id int64) error
 }
 
 type AuthService interface {

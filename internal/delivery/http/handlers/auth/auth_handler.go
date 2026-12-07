@@ -6,6 +6,8 @@ import (
 	"strings"
 	"time"
 
+	authlib "github.com/Nonameipal/AO"
+
 	"ActiveOne/internal/delivery/dto"
 	"ActiveOne/internal/delivery/http/middleware"
 	"ActiveOne/internal/delivery/http/response"
@@ -56,7 +58,7 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 }
 
 // @Summary Обновить access-токен
-// @Description Берёт refresh-токен из cookie, выдаёт новый access-токен и новый refresh-токен в cookie.
+// @Description Берёт refresh-токен из cookie refresh_token (ставится при входе, отправляется браузером сам), выдаёт новый access-токен и новый refresh-токен в cookie.
 // @Tags Auth
 // @Produce json
 // @Success 200 {object} dto.TokenResponse
@@ -82,7 +84,7 @@ func (h *AuthHandler) Refresh(w http.ResponseWriter, r *http.Request) {
 }
 
 // @Summary Выход
-// @Description Закрывает текущую сессию и удаляет cookie с refresh-токеном.
+// @Description Закрывает текущую сессию (по cookie refresh_token) и удаляет cookie.
 // @Tags Auth
 // @Success 204
 // @Router /auth/logout [post]
@@ -100,12 +102,12 @@ func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
 // @Summary Выход со всех устройств
 // @Description Закрывает все сессии текущего сотрудника. Требует access-токен.
 // @Tags Auth
-// @Security ApiKeyAuth
+// @Security BearerAuth
 // @Success 204
 // @Failure 401 {object} response.CommonError
 // @Router /auth/logout-all [post]
 func (h *AuthHandler) LogoutAll(w http.ResponseWriter, r *http.Request) {
-	claims, ok := middleware.ClaimsFromContext(r.Context())
+	claims, ok := authlib.ClaimsFromContext(r.Context())
 	if !ok {
 		response.HandleError(w, errs.ErrUnauthorized)
 		return

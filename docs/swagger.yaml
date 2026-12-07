@@ -1,0 +1,769 @@
+basePath: /
+definitions:
+  dto.CreateEmployeeRequest:
+    properties:
+      address:
+        type: string
+      departmentId:
+        type: integer
+      email:
+        type: string
+      firstName:
+        type: string
+      lastName:
+        type: string
+      phone:
+        type: string
+      positionId:
+        type: integer
+      role:
+        type: string
+      subDepartmentId:
+        type: integer
+    type: object
+  dto.DepartmentRequest:
+    properties:
+      name:
+        type: string
+    type: object
+  dto.DepartmentResponse:
+    properties:
+      id:
+        type: integer
+      name:
+        type: string
+    type: object
+  dto.EmployeeListResponse:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/dto.EmployeeResponse'
+        type: array
+      page:
+        type: integer
+      pageSize:
+        type: integer
+      total:
+        type: integer
+    type: object
+  dto.EmployeeResponse:
+    properties:
+      address:
+        type: string
+      department:
+        $ref: '#/definitions/dto.DepartmentResponse'
+      email:
+        type: string
+      firstName:
+        type: string
+      id:
+        type: integer
+      isActive:
+        type: boolean
+      lastName:
+        type: string
+      login:
+        type: string
+      phone:
+        type: string
+      position:
+        $ref: '#/definitions/dto.PositionResponse'
+      role:
+        type: string
+      subDepartment:
+        $ref: '#/definitions/dto.SubDepartmentResponse'
+      userId:
+        type: string
+    type: object
+  dto.LoginRequest:
+    properties:
+      login:
+        type: string
+      password:
+        type: string
+    type: object
+  dto.PositionRequest:
+    properties:
+      title:
+        type: string
+    type: object
+  dto.PositionResponse:
+    properties:
+      id:
+        type: integer
+      title:
+        type: string
+    type: object
+  dto.SubDepartmentRequest:
+    properties:
+      departmentId:
+        type: integer
+      name:
+        type: string
+    type: object
+  dto.SubDepartmentResponse:
+    properties:
+      departmentId:
+        type: integer
+      id:
+        type: integer
+      name:
+        type: string
+    type: object
+  dto.TokenResponse:
+    properties:
+      accessToken:
+        type: string
+      employee:
+        $ref: '#/definitions/dto.EmployeeResponse'
+      expiresAt:
+        type: string
+      expiresIn:
+        type: integer
+      tokenType:
+        type: string
+    type: object
+  dto.UpdateEmployeeRequest:
+    properties:
+      address:
+        type: string
+        x-nullable: true
+      departmentId:
+        type: integer
+      email:
+        type: string
+      firstName:
+        type: string
+      isActive:
+        type: boolean
+      lastName:
+        type: string
+      phone:
+        type: string
+        x-nullable: true
+      positionId:
+        type: integer
+      role:
+        type: string
+      subDepartmentId:
+        type: integer
+        x-nullable: true
+    type: object
+  keys.JWK:
+    properties:
+      alg:
+        type: string
+      e:
+        type: string
+      kid:
+        type: string
+      kty:
+        type: string
+      "n":
+        type: string
+      use:
+        type: string
+    type: object
+  keys.JWKS:
+    properties:
+      keys:
+        items:
+          $ref: '#/definitions/keys.JWK'
+        type: array
+    type: object
+  response.CommonError:
+    properties:
+      error:
+        type: string
+    type: object
+info:
+  contact: {}
+  description: Вход сотрудников через Active Directory, токены и данные сотрудников
+    для сервисов ActiveOne.
+  title: Auth Service API
+  version: "1.0"
+paths:
+  /.well-known/jwks.json:
+    get:
+      description: Сервисы скачивают ключи отсюда и проверяют подпись access-токена
+        сами.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/keys.JWKS'
+      summary: Публичные ключи для проверки токенов
+      tags:
+      - System
+  /.well-known/openid-configuration:
+    get:
+      description: 'Нужен стандартной проверке JWT в ASP.NET Core: по нему она находит
+        адрес JWKS.'
+      produces:
+      - application/json
+      responses: {}
+      summary: Метаданные для .NET-сервисов
+      tags:
+      - System
+  /auth/departments:
+    get:
+      description: 'Доступно: super_admin.'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/dto.DepartmentResponse'
+            type: array
+      security:
+      - BearerAuth: []
+      - ServiceKey: []
+      summary: Отделы
+      tags:
+      - Directories
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Отдел
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.DepartmentRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/dto.DepartmentResponse'
+      security:
+      - BearerAuth: []
+      - ServiceKey: []
+      summary: Добавить отдел
+      tags:
+      - Directories
+  /auth/departments/{id}:
+    delete:
+      description: Только если в нём нет сотрудников и подотделов, иначе 409.
+      parameters:
+      - description: ID отдела
+        in: path
+        name: id
+        required: true
+        type: integer
+      responses:
+        "204":
+          description: No Content
+      security:
+      - BearerAuth: []
+      - ServiceKey: []
+      summary: Удалить отдел
+      tags:
+      - Directories
+    patch:
+      consumes:
+      - application/json
+      parameters:
+      - description: ID отдела
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Отдел
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.DepartmentRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.DepartmentResponse'
+      security:
+      - BearerAuth: []
+      - ServiceKey: []
+      summary: Изменить отдел
+      tags:
+      - Directories
+  /auth/employees:
+    get:
+      description: 'Все сотрудники по 20 на страницу, сортировка по ID. Доступно:
+        super_admin.'
+      parameters:
+      - description: Номер страницы, с 1
+        in: query
+        name: page
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.EmployeeListResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/response.CommonError'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/response.CommonError'
+      security:
+      - BearerAuth: []
+      - ServiceKey: []
+      summary: Список сотрудников
+      tags:
+      - Employees
+    post:
+      consumes:
+      - application/json
+      description: 'userId генерируется, isActive = true, role по умолчанию basic.
+        Доступно: super_admin или X-Service-Key.'
+      parameters:
+      - description: Сотрудник
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.CreateEmployeeRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/dto.EmployeeResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/response.CommonError'
+        "409":
+          description: Логин (часть email до @) уже занят
+          schema:
+            $ref: '#/definitions/response.CommonError'
+      security:
+      - BearerAuth: []
+      - ServiceKey: []
+      summary: Добавить сотрудника
+      tags:
+      - Employees
+  /auth/employees/{id}:
+    get:
+      description: 'Доступно: super_admin.'
+      parameters:
+      - description: ID сотрудника
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.EmployeeResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/response.CommonError'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/response.CommonError'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/response.CommonError'
+      security:
+      - BearerAuth: []
+      - ServiceKey: []
+      summary: Сотрудник по ID
+      tags:
+      - Employees
+    patch:
+      consumes:
+      - application/json
+      description: 'Меняются только присланные поля. isActive=false запрещает вход
+        и закрывает все сессии. Доступно: super_admin или X-Service-Key.'
+      parameters:
+      - description: ID сотрудника
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Изменяемые поля
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.UpdateEmployeeRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.EmployeeResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/response.CommonError'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/response.CommonError'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/response.CommonError'
+      security:
+      - BearerAuth: []
+      - ServiceKey: []
+      summary: Изменить сотрудника
+      tags:
+      - Employees
+  /auth/login:
+    post:
+      consumes:
+      - application/json
+      description: Проверяет логин и пароль через AD. Access-токен в теле ответа,
+        refresh-токен в httpOnly cookie.
+      parameters:
+      - description: Логин и пароль
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.LoginRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.TokenResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/response.CommonError'
+        "401":
+          description: Неверный логин или пароль
+          schema:
+            $ref: '#/definitions/response.CommonError'
+        "403":
+          description: Сотрудник не найден или деактивирован
+          schema:
+            $ref: '#/definitions/response.CommonError'
+        "503":
+          description: AD недоступна
+          schema:
+            $ref: '#/definitions/response.CommonError'
+      summary: Вход в систему
+      tags:
+      - Auth
+  /auth/logout:
+    post:
+      description: Закрывает текущую сессию (по cookie refresh_token) и удаляет cookie.
+      responses:
+        "204":
+          description: No Content
+      summary: Выход
+      tags:
+      - Auth
+  /auth/logout-all:
+    post:
+      description: Закрывает все сессии текущего сотрудника. Требует access-токен.
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/response.CommonError'
+      security:
+      - BearerAuth: []
+      summary: Выход со всех устройств
+      tags:
+      - Auth
+  /auth/me:
+    get:
+      description: Данные текущего сотрудника из БД. Доступно всем авторизованным.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.EmployeeResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/response.CommonError'
+      security:
+      - BearerAuth: []
+      summary: Мои данные
+      tags:
+      - Employees
+  /auth/positions:
+    get:
+      description: 'Доступно: super_admin.'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/dto.PositionResponse'
+            type: array
+      security:
+      - BearerAuth: []
+      - ServiceKey: []
+      summary: Должности
+      tags:
+      - Directories
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Должность
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.PositionRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/dto.PositionResponse'
+      security:
+      - BearerAuth: []
+      - ServiceKey: []
+      summary: Добавить должность
+      tags:
+      - Directories
+  /auth/positions/{id}:
+    delete:
+      description: Только если на ней нет сотрудников, иначе 409.
+      parameters:
+      - description: ID должности
+        in: path
+        name: id
+        required: true
+        type: integer
+      responses:
+        "204":
+          description: No Content
+      security:
+      - BearerAuth: []
+      - ServiceKey: []
+      summary: Удалить должность
+      tags:
+      - Directories
+    patch:
+      consumes:
+      - application/json
+      parameters:
+      - description: ID должности
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Должность
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.PositionRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.PositionResponse'
+      security:
+      - BearerAuth: []
+      - ServiceKey: []
+      summary: Изменить должность
+      tags:
+      - Directories
+  /auth/refresh:
+    post:
+      description: Берёт refresh-токен из cookie refresh_token (ставится при входе,
+        отправляется браузером сам), выдаёт новый access-токен и новый refresh-токен
+        в cookie.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.TokenResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/response.CommonError'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/response.CommonError'
+      summary: Обновить access-токен
+      tags:
+      - Auth
+  /auth/sub-departments:
+    get:
+      description: 'Все подотделы или подотделы одного отдела. Доступно: super_admin.'
+      parameters:
+      - description: ID отдела
+        in: query
+        name: departmentId
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/dto.SubDepartmentResponse'
+            type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/response.CommonError'
+      security:
+      - BearerAuth: []
+      - ServiceKey: []
+      summary: Подотделы
+      tags:
+      - Directories
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Подотдел
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.SubDepartmentRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/dto.SubDepartmentResponse'
+      security:
+      - BearerAuth: []
+      - ServiceKey: []
+      summary: Добавить подотдел
+      tags:
+      - Directories
+  /auth/sub-departments/{id}:
+    delete:
+      description: Только если в нём нет сотрудников, иначе 409.
+      parameters:
+      - description: ID подотдела
+        in: path
+        name: id
+        required: true
+        type: integer
+      responses:
+        "204":
+          description: No Content
+      security:
+      - BearerAuth: []
+      - ServiceKey: []
+      summary: Удалить подотдел
+      tags:
+      - Directories
+    patch:
+      consumes:
+      - application/json
+      parameters:
+      - description: ID подотдела
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Подотдел
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.SubDepartmentRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.SubDepartmentResponse'
+      security:
+      - BearerAuth: []
+      - ServiceKey: []
+      summary: Изменить подотдел
+      tags:
+      - Directories
+  /health:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Проверка, что сервис запущен
+      tags:
+      - System
+  /ready:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "503":
+          description: Service Unavailable
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Проверка, что сервис готов принимать запросы (БД доступна)
+      tags:
+      - System
+securityDefinitions:
+  BearerAuth:
+    description: 'Введите: Bearer <accessToken> (из /auth/login)'
+    in: header
+    name: Authorization
+    type: apiKey
+  ServiceKey:
+    description: Ключ внутреннего сервиса (SERVICE_API_KEY)
+    in: header
+    name: X-Service-Key
+    type: apiKey
+swagger: "2.0"

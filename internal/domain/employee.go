@@ -1,16 +1,13 @@
 package domain
 
-import "time"
-
-const (
-	RoleSuperAdmin = "super_admin"
-	RoleBasic      = "basic"
+import (
+	"strings"
+	"time"
 )
 
 type Employee struct {
 	ID              int64          `gorm:"primaryKey"                           json:"id"`
 	UserID          *string        `gorm:"type:varchar(64);uniqueIndex"         json:"userId"`
-	Login           *string        `gorm:"type:varchar(256);uniqueIndex"        json:"login"`
 	FirstName       string         `gorm:"type:varchar(255);not null"           json:"firstName"`
 	LastName        string         `gorm:"type:varchar(255);not null"           json:"lastName"`
 	Email           string         `gorm:"type:varchar(255);not null"           json:"email"`
@@ -28,6 +25,8 @@ type Employee struct {
 	UpdatedAt       time.Time      `gorm:"not null;default:now()"               json:"updatedAt"`
 }
 
-func IsValidRole(role string) bool {
-	return role == RoleSuperAdmin || role == RoleBasic
+// Login — логин в AD. Он совпадает с частью email до «@»: HKamilov@activbank.tj → HKamilov.
+func (e *Employee) Login() string {
+	login, _, _ := strings.Cut(e.Email, "@")
+	return login
 }

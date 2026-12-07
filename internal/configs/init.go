@@ -30,6 +30,8 @@ func Load() error {
 			Debug:          envBool("APP_DEBUG", false),
 			AllowedOrigins: envCSV("AUTH_ALLOWED_ORIGINS"),
 			TrustedProxies: envCSV("TRUSTED_PROXIES"),
+			ServiceAPIKey:  envString("SERVICE_API_KEY", ""),
+			EnableSwagger:  envBool("ENABLE_SWAGGER", false),
 		},
 		PostgresParams: PostgresParams{
 			Host:        envString("POSTGRES_HOST", "localhost"),
@@ -56,7 +58,6 @@ func Load() error {
 		},
 	}
 
-	// Все незаполненные переменные выводятся сразу, а не по одной за запуск.
 	return errors.Join(errs...)
 }
 

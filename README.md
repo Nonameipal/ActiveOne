@@ -13,7 +13,7 @@
 | iss / aud | `auth-service` / `internal` |
 | Claims | `sub, iss, aud, exp, iat, jti, dept, sub_dept, pos, role` |
 | ID сотрудника | `id` (int) переносится из исходной системы как есть; `userId` — ID учётной записи (Identity) |
-| Логин | `User.UserName` из исходной системы, поиск без учёта регистра |
+| Логин | логин AD = часть email до `@`; сотрудник ищется по ней без учёта регистра |
 | Роли | поле `role` у сотрудника: `super_admin` (всё) и `basic` (по умолчанию) |
 | Проверка пароля | Active Directory; AD недоступна → 503 |
 | Сотрудники | приходят из исходного микросервиса: разовый перенос, потом синхронизация |
@@ -40,6 +40,7 @@ internal/delivery/http                routes.go, handlers, middleware, response
 ## Локальный запуск
 
 ```bash
+docker network create activeone   # один раз на машине
 cp .env.example .env      # заполнить POSTGRES_* и AD_*
 make keys                 # secrets/jwt/2026-12-key1.pem
 go mod tidy

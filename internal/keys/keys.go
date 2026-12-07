@@ -21,6 +21,8 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+
+	authlib "github.com/Nonameipal/AO"
 )
 
 var kidPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
@@ -44,13 +46,14 @@ func (s *KeySet) AllKeys() []Key {
 	return out
 }
 
-func (s *KeySet) PublicKey(kid string) (*rsa.PublicKey, bool) {
+// PublicKey нужен библиотеке проверки токена (authlib.KeySource).
+func (s *KeySet) PublicKey(kid string) (*rsa.PublicKey, error) {
 	for _, k := range s.keys {
 		if k.KID == kid {
-			return k.Public, true
+			return k.Public, nil
 		}
 	}
-	return nil, false
+	return nil, authlib.ErrUnknownKey
 }
 
 type JWK struct {

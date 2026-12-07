@@ -13,6 +13,9 @@ type EmployeeRepository interface {
 	GetByID(ctx context.Context, id int64) (*domain.Employee, error)
 	GetByLogin(ctx context.Context, login string) (*domain.Employee, error)
 	GetPage(ctx context.Context, offset, limit int) ([]domain.Employee, int64, error)
+	Create(ctx context.Context, employee *domain.Employee) error
+	Update(ctx context.Context, employee *domain.Employee) error
+	LoginExists(ctx context.Context, login string, excludeID int64) (bool, error)
 }
 
 type DirectoryRepository interface {
@@ -20,6 +23,22 @@ type DirectoryRepository interface {
 	// GetSubDepartments возвращает все подотделы или только подотделы отдела departmentID.
 	GetSubDepartments(ctx context.Context, departmentID *int64) ([]domain.SubDepartment, error)
 	GetPositions(ctx context.Context) ([]domain.Position, error)
+
+	DepartmentExists(ctx context.Context, id int64) (bool, error)
+	SubDepartmentExists(ctx context.Context, id int64) (bool, error)
+	PositionExists(ctx context.Context, id int64) (bool, error)
+
+	CreateDepartment(ctx context.Context, department *domain.Department) error
+	UpdateDepartment(ctx context.Context, department *domain.Department) error
+	DeleteDepartment(ctx context.Context, id int64) error
+
+	CreateSubDepartment(ctx context.Context, subDepartment *domain.SubDepartment) error
+	UpdateSubDepartment(ctx context.Context, subDepartment *domain.SubDepartment) error
+	DeleteSubDepartment(ctx context.Context, id int64) error
+
+	CreatePosition(ctx context.Context, position *domain.Position) error
+	UpdatePosition(ctx context.Context, position *domain.Position) error
+	DeletePosition(ctx context.Context, id int64) error
 }
 
 type RefreshTokenRepository interface {

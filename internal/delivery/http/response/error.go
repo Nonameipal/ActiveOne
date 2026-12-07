@@ -28,7 +28,8 @@ func HandleError(w http.ResponseWriter, err error) {
 		WriteJSON(w, http.StatusForbidden, CommonError{Error: err.Error()})
 	case errors.Is(err, errs.ErrNotFound):
 		WriteJSON(w, http.StatusNotFound, CommonError{Error: err.Error()})
-	case errors.Is(err, errs.ErrAlreadyExists):
+	case errors.Is(err, errs.ErrAlreadyExists),
+		errors.Is(err, errs.ErrInUse):
 		WriteJSON(w, http.StatusConflict, CommonError{Error: err.Error()})
 	case errors.Is(err, errs.ErrADUnavailable):
 		WriteJSON(w, http.StatusServiceUnavailable, CommonError{Error: err.Error()})
