@@ -39,6 +39,16 @@ func ParsePage(r *http.Request) (int, error) {
 	return int(page), err
 }
 
+func ParseCSV(r *http.Request, key string) []string {
+	var values []string
+	for _, v := range strings.Split(r.URL.Query().Get(key), ",") {
+		if v = strings.TrimSpace(v); v != "" {
+			values = append(values, v)
+		}
+	}
+	return values
+}
+
 func parsePositiveInt(key, value string) (int64, error) {
 	n, err := strconv.ParseInt(value, 10, 64)
 	if err != nil || n <= 0 {

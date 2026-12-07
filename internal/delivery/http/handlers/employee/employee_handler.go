@@ -2,6 +2,7 @@ package employee
 
 import (
 	"net/http"
+	"strings"
 
 	authlib "github.com/Nonameipal/AO"
 
@@ -69,12 +70,17 @@ func (h *EmployeeHandler) GetByID(w http.ResponseWriter, r *http.Request) {
 }
 
 // @Summary Список сотрудников
-// @Description Все сотрудники по 20 на страницу, сортировка по ID. Доступно: super_admin.
+// @Description По 20 на страницу, сортировка по ID. С logins — все найденные (до 100) без страниц, включая деактивированных. С search или service — только активные.
+// @Description Доступно: super_admin, X-Service-Key и админы сервисов (у них в roles только роли их сервиса).
 // @Tags Employees
 // @Security BearerAuth
 // @Security ServiceKey
 // @Produce json
 // @Param page query int false "Номер страницы, с 1"
+// @Param logins query string false "Логины через запятую: HKamilov,AAliev"
+// @Param service query string false "Только сотрудники с ролью в сервисе: post, currency, onboarding"
+// @Param roles query string false "Роли через запятую, вместе с service: currency_control,currency_controller"
+// @Param search query string false "Часть имени, фамилии или логина"
 // @Success 200 {object} dto.EmployeeListResponse
 // @Failure 400 {object} response.CommonError
 // @Failure 403 {object} response.CommonError
@@ -85,7 +91,13 @@ func (h *EmployeeHandler) GetAll(w http.ResponseWriter, r *http.Request) {
 		response.HandleError(w, err)
 		return
 	}
-	employees, total, err := h.svc.GetPage(r.Context(), page)
+	filter := ports.EmployeeFilter{
+		Logins:  response.ParseCSV(r, "logins"),
+		Service: strings.TrimSpace(r.URL.Query().Get("service")),
+		Roles:   response.ParseCSV(r, "roles"),
+		Search:  strings.TrimSpace(r.URL.Query().Get("search")),
+	}
+	employees, total, err := h.svc.GetPage(r.Context(), actor(r), filter, page)
 	if err != nil {
 		response.HandleError(w, err)
 		return

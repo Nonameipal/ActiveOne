@@ -33,6 +33,7 @@ type EmployeeResponse struct {
 	Address       *string                `json:"address"`
 	Role          string                 `json:"role"`
 	IsActive      bool                   `json:"isActive"`
+	Roles         map[string][]string    `json:"roles"`
 	Department    *DepartmentResponse    `json:"department"`
 	SubDepartment *SubDepartmentResponse `json:"subDepartment"`
 	Position      *PositionResponse      `json:"position"`
@@ -57,6 +58,10 @@ func NewEmployeeResponse(e *domain.Employee) EmployeeResponse {
 		Address:   e.Address,
 		Role:      e.Role,
 		IsActive:  e.IsActive,
+		Roles:     make(map[string][]string),
+	}
+	for _, r := range e.Roles {
+		res.Roles[r.Service] = append(res.Roles[r.Service], r.Role)
 	}
 	if e.Department != nil {
 		d := NewDepartmentResponse(e.Department)
@@ -85,7 +90,6 @@ func NewPositionResponse(p *domain.Position) PositionResponse {
 	return PositionResponse{ID: p.ID, Title: p.Title}
 }
 
-// Nullable отличает «поле не прислали» (Set=false) от «прислали null» (Set=true, Value=nil).
 type Nullable[T any] struct {
 	Set   bool
 	Value *T
@@ -141,4 +145,8 @@ type SubDepartmentRequest struct {
 
 type PositionRequest struct {
 	Title string `json:"title"`
+}
+
+type SetRoleRequest struct {
+	Role string `json:"role"`
 }

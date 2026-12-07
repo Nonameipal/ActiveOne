@@ -18,7 +18,7 @@ func NewDirectoryHandler(svc ports.DirectoryService) *DirectoryHandler {
 }
 
 // @Summary Отделы
-// @Description Доступно: super_admin.
+// @Description Доступно: любой авторизованный или X-Service-Key.
 // @Tags Directories
 // @Security BearerAuth
 // @Security ServiceKey
@@ -39,7 +39,7 @@ func (h *DirectoryHandler) GetDepartments(w http.ResponseWriter, r *http.Request
 }
 
 // @Summary Подотделы
-// @Description Все подотделы или подотделы одного отдела. Доступно: super_admin.
+// @Description Все подотделы или подотделы одного отдела. Доступно: любой авторизованный или X-Service-Key.
 // @Tags Directories
 // @Security BearerAuth
 // @Security ServiceKey
@@ -67,7 +67,7 @@ func (h *DirectoryHandler) GetSubDepartments(w http.ResponseWriter, r *http.Requ
 }
 
 // @Summary Должности
-// @Description Доступно: super_admin.
+// @Description Доступно: любой авторизованный или X-Service-Key.
 // @Tags Directories
 // @Security BearerAuth
 // @Security ServiceKey

@@ -28,6 +28,8 @@ func RunMigrations(db *gorm.DB) error {
 		&domain.Position{},
 		&domain.Employee{},
 		&domain.RefreshToken{},
+		&domain.EmployeeRole{},
+		&domain.RoleHistory{},
 	)
 	if err != nil {
 		return fmt.Errorf("auto migrate: %w", err)

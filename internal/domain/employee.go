@@ -21,6 +21,7 @@ type Employee struct {
 	Position        *Position      `gorm:"constraint:OnDelete:RESTRICT"         json:"position,omitempty"`
 	Role            string         `gorm:"type:varchar(32);not null;default:'basic'" json:"role"`
 	IsActive        bool           `gorm:"not null;default:true"                json:"isActive"`
+	Roles           []EmployeeRole `gorm:"constraint:OnDelete:CASCADE"          json:"-"`
 	CreatedAt       time.Time      `gorm:"not null;default:now()"               json:"createdAt"`
 	UpdatedAt       time.Time      `gorm:"not null;default:now()"               json:"updatedAt"`
 }

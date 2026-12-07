@@ -8,8 +8,7 @@ import (
 	"ActiveOne/internal/logger"
 )
 
-// HandleError выбирает HTTP-код только по errors.Is, текст ошибки на код не влияет.
-// Неизвестные ошибки логируются, а клиенту уходит общее сообщение без подробностей.
+
 func HandleError(w http.ResponseWriter, err error) {
 	if err == nil {
 		return

@@ -1,11 +1,3 @@
-// Package keys загружает ключи подписи JWT и отдаёт их публичные части в формате JWKS.
-//
-// Формат каталога JWT_KEYS_DIR:
-//
-//	<kid>.pem      — приватный ключ RSA (openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048)
-//	<kid>.pub.pem  — только публичный ключ: старый ключ после ротации, токены им ещё проверяются
-//
-// kid берётся из имени файла. Подписываем ключом JWT_ACTIVE_KID, в JWKS отдаём все.
 package keys
 
 import (
@@ -30,12 +22,12 @@ var kidPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
 type Key struct {
 	KID     string
 	Public  *rsa.PublicKey
-	Private *rsa.PrivateKey // nil у ключей из .pub.pem
+	Private *rsa.PrivateKey 
 }
 
 type KeySet struct {
 	active Key
-	keys   []Key // активный первым, остальные по алфавиту kid
+	keys   []Key 
 }
 
 func (s *KeySet) ActiveKey() Key { return s.active }
@@ -46,7 +38,6 @@ func (s *KeySet) AllKeys() []Key {
 	return out
 }
 
-// PublicKey нужен библиотеке проверки токена (authlib.KeySource).
 func (s *KeySet) PublicKey(kid string) (*rsa.PublicKey, error) {
 	for _, k := range s.keys {
 		if k.KID == kid {

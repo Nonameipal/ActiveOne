@@ -43,7 +43,7 @@ func (s *authService) Login(ctx context.Context, login, password, userAgent, ip 
 		return ports.LoginResult{}, err
 	}
 
-	employee, err := s.getActiveEmployee(ctx, func() (*domain.Employee, error) {
+	employee, err := s.getActiveEmployee(func() (*domain.Employee, error) {
 		return s.employeeRepo.GetByLogin(ctx, login)
 	})
 	if err != nil {
@@ -85,7 +85,7 @@ func (s *authService) Refresh(ctx context.Context, refreshToken, userAgent, ip s
 			return errs.ErrTokenInvalid
 		}
 
-		employee, err := s.getActiveEmployee(ctx, func() (*domain.Employee, error) {
+		employee, err := s.getActiveEmployee(func() (*domain.Employee, error) {
 			return s.employeeRepo.GetByID(ctx, old.EmployeeID)
 		})
 		if err != nil {
@@ -112,7 +112,7 @@ func (s *authService) Logout(ctx context.Context, refreshToken string) error {
 	return s.refreshRepo.Transaction(ctx, func(txRepo ports.RefreshTokenRepository) error {
 		token, err := txRepo.GetByHashForUpdate(ctx, tokenHash)
 		if errors.Is(err, errs.ErrNotFound) {
-			return nil // сессии уже нет — выход всё равно успешен
+			return nil 
 		}
 		if err != nil {
 			return err
@@ -126,7 +126,7 @@ func (s *authService) LogoutAll(ctx context.Context, employeeID int64) error {
 }
 
 
-func (s *authService) getActiveEmployee(ctx context.Context, load func() (*domain.Employee, error)) (*domain.Employee, error) {
+func (s *authService) getActiveEmployee(load func() (*domain.Employee, error)) (*domain.Employee, error) {
 	employee, err := load()
 	if errors.Is(err, errs.ErrNotFound) {
 		return nil, errs.ErrEmployeeNotFound
@@ -143,7 +143,6 @@ func (s *authService) getActiveEmployee(ctx context.Context, load func() (*domai
 	return employee, nil
 }
 
-// sessionResult — LoginResult плюс ID новой записи refresh-токена (нужен для MarkReplaced).
 type sessionResult struct {
 	ports.LoginResult
 	refreshTokenID uuid.UUID
@@ -191,7 +190,7 @@ func (s *authService) createSession(
 }
 
 func (s *authService) accessOnly(ctx context.Context, employeeID int64) (sessionResult, error) {
-	employee, err := s.getActiveEmployee(ctx, func() (*domain.Employee, error) {
+	employee, err := s.getActiveEmployee(func() (*domain.Employee, error) {
 		return s.employeeRepo.GetByID(ctx, employeeID)
 	})
 	if err != nil {
@@ -219,6 +218,12 @@ func claimsFor(e *domain.Employee) authlib.Claims {
 		SubDepartmentID: e.SubDepartmentID,
 		PositionID:      e.PositionID,
 		Role:            e.Role,
+	}
+	if len(e.Roles) > 0 {
+		claims.Roles = make(map[string][]string)
+		for _, r := range e.Roles {
+			claims.Roles[r.Service] = append(claims.Roles[r.Service], r.Role)
+		}
 	}
 	claims.Subject = *e.UserID
 	return claims

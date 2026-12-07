@@ -12,10 +12,19 @@ import (
 type EmployeeRepository interface {
 	GetByID(ctx context.Context, id int64) (*domain.Employee, error)
 	GetByLogin(ctx context.Context, login string) (*domain.Employee, error)
-	GetPage(ctx context.Context, offset, limit int) ([]domain.Employee, int64, error)
+	GetPage(ctx context.Context, filter EmployeeFilter, offset, limit int) ([]domain.Employee, int64, error)
 	Create(ctx context.Context, employee *domain.Employee) error
 	Update(ctx context.Context, employee *domain.Employee) error
 	LoginExists(ctx context.Context, login string, excludeID int64) (bool, error)
+}
+
+// EmployeeFilter — фильтры списка сотрудников; пустые поля не учитываются.
+type EmployeeFilter struct {
+	Logins     []string
+	Service    string
+	Roles      []string
+	Search     string
+	OnlyActive bool
 }
 
 type DirectoryRepository interface {
@@ -39,6 +48,14 @@ type DirectoryRepository interface {
 	CreatePosition(ctx context.Context, position *domain.Position) error
 	UpdatePosition(ctx context.Context, position *domain.Position) error
 	DeletePosition(ctx context.Context, id int64) error
+}
+
+type RoleRepository interface {
+	GetByEmployee(ctx context.Context, employeeID int64) ([]domain.EmployeeRole, error)
+	GetHistory(ctx context.Context, employeeID int64) ([]domain.RoleHistory, error)
+	// Add и Delete меняют роль и пишут историю в одной транзакции. Add уже выданной роли ничего не делает.
+	Add(ctx context.Context, role *domain.EmployeeRole, history *domain.RoleHistory) error
+	Delete(ctx context.Context, role domain.EmployeeRole, history *domain.RoleHistory) error
 }
 
 type RefreshTokenRepository interface {

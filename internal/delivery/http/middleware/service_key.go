@@ -12,22 +12,28 @@ import (
 
 const serviceKeyHeader = "X-Service-Key"
 
-type AdminAccess struct {
+type Access struct {
 	authMiddleware *authlib.Middleware
 	serviceKey     []byte
 }
 
-func NewAdminAccess(authMiddleware *authlib.Middleware, serviceKey string) *AdminAccess {
-	return &AdminAccess{authMiddleware: authMiddleware, serviceKey: []byte(serviceKey)}
+func NewAccess(authMiddleware *authlib.Middleware, serviceKey string) *Access {
+	return &Access{authMiddleware: authMiddleware, serviceKey: []byte(serviceKey)}
 }
 
-func (a *AdminAccess) Require(next http.Handler) http.Handler {
-	superAdmin := a.authMiddleware.RequireAuth(a.authMiddleware.RequireRoles(authlib.RoleSuperAdmin)(next))
+func (a *Access) RequireAdmin(next http.Handler) http.Handler {
+	return a.withServiceKey(next, a.authMiddleware.RequireAuth(a.authMiddleware.RequireRoles(authlib.RoleSuperAdmin)(next)))
+}
 
+func (a *Access) RequireAuth(next http.Handler) http.Handler {
+	return a.withServiceKey(next, a.authMiddleware.RequireAuth(next))
+}
+
+func (a *Access) withServiceKey(next, withoutKey http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		key := r.Header.Get(serviceKeyHeader)
 		if key == "" {
-			superAdmin.ServeHTTP(w, r)
+			withoutKey.ServeHTTP(w, r)
 			return
 		}
 		if len(a.serviceKey) == 0 || subtle.ConstantTimeCompare([]byte(key), a.serviceKey) != 1 {

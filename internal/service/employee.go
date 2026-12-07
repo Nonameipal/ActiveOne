@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -15,20 +16,25 @@ import (
 	"ActiveOne/internal/service/ports"
 )
 
-const EmployeesPageSize = 20
+const (
+	EmployeesPageSize = 20
+	MaxLoginsPerQuery = 100
+)
 
 type employeeService struct {
 	repo          ports.EmployeeRepository
 	directoryRepo ports.DirectoryRepository
 	refreshRepo   ports.RefreshTokenRepository
+	roleRepo      ports.RoleRepository
 }
 
 func NewEmployeeService(
 	repo ports.EmployeeRepository,
 	directoryRepo ports.DirectoryRepository,
 	refreshRepo ports.RefreshTokenRepository,
+	roleRepo ports.RoleRepository,
 ) ports.EmployeeService {
-	return &employeeService{repo: repo, directoryRepo: directoryRepo, refreshRepo: refreshRepo}
+	return &employeeService{repo: repo, directoryRepo: directoryRepo, refreshRepo: refreshRepo, roleRepo: roleRepo}
 }
 
 func (s *employeeService) GetByID(ctx context.Context, id int64) (*domain.Employee, error) {
@@ -38,11 +44,45 @@ func (s *employeeService) GetByID(ctx context.Context, id int64) (*domain.Employ
 	return s.repo.GetByID(ctx, id)
 }
 
-func (s *employeeService) GetPage(ctx context.Context, page int) ([]domain.Employee, int64, error) {
-	if page < 1 {
-		page = 1
+// GetPage: super_admin и X-Service-Key видят всех, админ сервиса — всех, но только роли своего сервиса.
+// По logins возвращаются все найденные, включая деактивированных; поиск и фильтр по ролям — только активные.
+func (s *employeeService) GetPage(ctx context.Context, actor *authlib.Claims, filter ports.EmployeeFilter, page int) ([]domain.Employee, int64, error) {
+	canManage, err := managedBy(ctx, s.roleRepo, actor)
+	if err != nil {
+		return nil, 0, err
 	}
-	return s.repo.GetPage(ctx, (page-1)*EmployeesPageSize, EmployeesPageSize)
+	if len(filter.Roles) > 0 && filter.Service == "" {
+		return nil, 0, invalid("параметр roles указывается вместе с service")
+	}
+	if filter.Service != "" {
+		service, err := findService(filter.Service)
+		if err != nil {
+			return nil, 0, err
+		}
+		for _, role := range filter.Roles {
+			if !service.HasRole(role) {
+				return nil, 0, invalid(fmt.Sprintf("в сервисе %s нет роли %q", service.Name, role))
+			}
+		}
+	}
+	filter.OnlyActive = filter.Search != "" || filter.Service != ""
+
+	offset, limit := (page-1)*EmployeesPageSize, EmployeesPageSize
+	if len(filter.Logins) > 0 {
+		if len(filter.Logins) > MaxLoginsPerQuery {
+			return nil, 0, invalid(fmt.Sprintf("в logins не больше %d логинов", MaxLoginsPerQuery))
+		}
+		offset, limit = 0, MaxLoginsPerQuery
+	}
+
+	employees, total, err := s.repo.GetPage(ctx, filter, offset, limit)
+	if err != nil {
+		return nil, 0, err
+	}
+	for i := range employees {
+		employees[i].Roles = slices.DeleteFunc(employees[i].Roles, func(r domain.EmployeeRole) bool { return !canManage(r.Service) })
+	}
+	return employees, total, nil
 }
 
 func (s *employeeService) Create(ctx context.Context, req dto.CreateEmployeeRequest) (*domain.Employee, error) {

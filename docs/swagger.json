@@ -51,7 +51,7 @@
                         "ServiceKey": []
                     }
                 ],
-                "description": "Доступно: super_admin.",
+                "description": "Доступно: любой авторизованный или X-Service-Key.",
                 "produces": [
                     "application/json"
                 ],
@@ -198,7 +198,7 @@
                         "ServiceKey": []
                     }
                 ],
-                "description": "Все сотрудники по 20 на страницу, сортировка по ID. Доступно: super_admin.",
+                "description": "По 20 на страницу, сортировка по ID. С logins — все найденные (до 100) без страниц, включая деактивированных. С search или service — только активные.\nДоступно: super_admin, X-Service-Key и админы сервисов (у них в roles только роли их сервиса).",
                 "produces": [
                     "application/json"
                 ],
@@ -211,6 +211,30 @@
                         "type": "integer",
                         "description": "Номер страницы, с 1",
                         "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Логины через запятую: HKamilov,AAliev",
+                        "name": "logins",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Только сотрудники с ролью в сервисе: post, currency, onboarding",
+                        "name": "service",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Роли через запятую, вместе с service: currency_control,currency_controller",
+                        "name": "roles",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Часть имени, фамилии или логина",
+                        "name": "search",
                         "in": "query"
                     }
                 ],
@@ -408,6 +432,229 @@
                 }
             }
         },
+        "/auth/employees/{id}/roles": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    },
+                    {
+                        "ServiceKey": []
+                    }
+                ],
+                "description": "super_admin и X-Service-Key видят все роли, админ сервиса — только роли своего сервиса.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Roles"
+                ],
+                "summary": "Роли сотрудника",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "ID сотрудника",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/domain.EmployeeRole"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/response.CommonError"
+                        }
+                    }
+                }
+            }
+        },
+        "/auth/employees/{id}/roles/history": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    },
+                    {
+                        "ServiceKey": []
+                    }
+                ],
+                "description": "Кто, когда и какую роль выдал (added) или снял (removed), новые записи первыми. changedBy = null — изменение через X-Service-Key.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Roles"
+                ],
+                "summary": "История ролей сотрудника",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "ID сотрудника",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/domain.RoleHistory"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/response.CommonError"
+                        }
+                    }
+                }
+            }
+        },
+        "/auth/employees/{id}/roles/{service}": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    },
+                    {
+                        "ServiceKey": []
+                    }
+                ],
+                "description": "Добавляет роль к уже имеющимся; повторная выдача ничего не меняет. super_admin — любую роль. Админ сервиса — роли своего сервиса, кроме adminRole, и не меняет роли другого админа. Роль попадает в токен при следующем обновлении.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Roles"
+                ],
+                "summary": "Выдать роль в сервисе",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "ID сотрудника",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Сервис: post, currency, onboarding",
+                        "name": "service",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Роль",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.SetRoleRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/domain.EmployeeRole"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/response.CommonError"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/response.CommonError"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/response.CommonError"
+                        }
+                    }
+                }
+            }
+        },
+        "/auth/employees/{id}/roles/{service}/{role}": {
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    },
+                    {
+                        "ServiceKey": []
+                    }
+                ],
+                "description": "Права те же, что при выдаче роли.",
+                "tags": [
+                    "Roles"
+                ],
+                "summary": "Снять роль в сервисе",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "ID сотрудника",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Сервис: post, currency, onboarding",
+                        "name": "service",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Роль",
+                        "name": "role",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/response.CommonError"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/response.CommonError"
+                        }
+                    }
+                }
+            }
+        },
         "/auth/login": {
             "post": {
                 "description": "Проверяет логин и пароль через AD. Access-токен в теле ответа, refresh-токен в httpOnly cookie.",
@@ -546,7 +793,7 @@
                         "ServiceKey": []
                     }
                 ],
-                "description": "Доступно: super_admin.",
+                "description": "Доступно: любой авторизованный или X-Service-Key.",
                 "produces": [
                     "application/json"
                 ],
@@ -715,6 +962,37 @@
                 }
             }
         },
+        "/auth/roles": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    },
+                    {
+                        "ServiceKey": []
+                    }
+                ],
+                "description": "adminRole выдаёт только super_admin. Доступно: любой авторизованный или X-Service-Key.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Roles"
+                ],
+                "summary": "Сервисы и их роли",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/domain.Service"
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/auth/sub-departments": {
             "get": {
                 "security": [
@@ -725,7 +1003,7 @@
                         "ServiceKey": []
                     }
                 ],
-                "description": "Все подотделы или подотделы одного отдела. Доступно: super_admin.",
+                "description": "Все подотделы или подотделы одного отдела. Доступно: любой авторизованный или X-Service-Key.",
                 "produces": [
                     "application/json"
                 ],
@@ -931,6 +1209,66 @@
         }
     },
     "definitions": {
+        "domain.EmployeeRole": {
+            "type": "object",
+            "properties": {
+                "createdAt": {
+                    "type": "string"
+                },
+                "employeeId": {
+                    "type": "integer"
+                },
+                "role": {
+                    "type": "string"
+                },
+                "service": {
+                    "type": "string"
+                }
+            }
+        },
+        "domain.RoleHistory": {
+            "type": "object",
+            "properties": {
+                "action": {
+                    "type": "string"
+                },
+                "changedBy": {
+                    "type": "integer"
+                },
+                "createdAt": {
+                    "type": "string"
+                },
+                "employeeId": {
+                    "type": "integer"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "role": {
+                    "type": "string"
+                },
+                "service": {
+                    "type": "string"
+                }
+            }
+        },
+        "domain.Service": {
+            "type": "object",
+            "properties": {
+                "adminRole": {
+                    "type": "string"
+                },
+                "roles": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "service": {
+                    "type": "string"
+                }
+            }
+        },
         "dto.CreateEmployeeRequest": {
             "type": "object",
             "properties": {
@@ -1038,6 +1376,15 @@
                 "role": {
                     "type": "string"
                 },
+                "roles": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    }
+                },
                 "subDepartment": {
                     "$ref": "#/definitions/dto.SubDepartmentResponse"
                 },
@@ -1072,6 +1419,14 @@
                     "type": "integer"
                 },
                 "title": {
+                    "type": "string"
+                }
+            }
+        },
+        "dto.SetRoleRequest": {
+            "type": "object",
+            "properties": {
+                "role": {
                     "type": "string"
                 }
             }

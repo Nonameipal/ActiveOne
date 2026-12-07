@@ -76,12 +76,16 @@ func Run() error {
 	}, keySet)
 
 	directoryRepo := repository.NewDirectoryRepository(gormDB)
+	roleRepo := repository.NewRoleRepository(gormDB)
 
-	employeeSvc := service.NewEmployeeService(employeeRepo, directoryRepo, refreshTokenRepo)
+	employeeSvc := service.NewEmployeeService(employeeRepo, directoryRepo, refreshTokenRepo, roleRepo)
 	employeeHandler := employee.NewEmployeeHandler(employeeSvc)
 
 	directorySvc := service.NewDirectoryService(directoryRepo)
 	directoryHandler := employee.NewDirectoryHandler(directorySvc)
+
+	roleSvc := service.NewRoleService(roleRepo, employeeRepo)
+	roleHandler := employee.NewRoleHandler(roleSvc)
 
 	healthHandler := system.NewHealthHandler(gormDB)
 	jwksHandler, err := system.NewJWKSHandler(keySet)
@@ -95,7 +99,8 @@ func Run() error {
 		Auth:      authHandler,
 		Employee:  employeeHandler,
 		Directory: directoryHandler,
-	}, authMiddleware, middleware.NewAdminAccess(authMiddleware, configs.AppSettings.AppParams.ServiceAPIKey))
+		Role:      roleHandler,
+	}, authMiddleware, middleware.NewAccess(authMiddleware, configs.AppSettings.AppParams.ServiceAPIKey))
 
 	server := &http.Server{
 		Addr:              ":" + configs.AppSettings.AppParams.PortRun,

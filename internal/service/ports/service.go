@@ -26,7 +26,7 @@ type LoginResult struct {
 
 type EmployeeService interface {
 	GetByID(ctx context.Context, id int64) (*domain.Employee, error)
-	GetPage(ctx context.Context, page int) ([]domain.Employee, int64, error)
+	GetPage(ctx context.Context, actor *authlib.Claims, filter EmployeeFilter, page int) ([]domain.Employee, int64, error)
 	Create(ctx context.Context, req dto.CreateEmployeeRequest) (*domain.Employee, error)
 	Update(ctx context.Context, id int64, req dto.UpdateEmployeeRequest) (*domain.Employee, error)
 }
@@ -47,6 +47,14 @@ type DirectoryService interface {
 	CreatePosition(ctx context.Context, req dto.PositionRequest) (*domain.Position, error)
 	UpdatePosition(ctx context.Context, id int64, req dto.PositionRequest) (*domain.Position, error)
 	DeletePosition(ctx context.Context, id int64) error
+}
+
+// RoleService: actor — сотрудник из токена; nil — внутренний сервис по X-Service-Key.
+type RoleService interface {
+	GetByEmployee(ctx context.Context, actor *authlib.Claims, employeeID int64) ([]domain.EmployeeRole, error)
+	GetHistory(ctx context.Context, actor *authlib.Claims, employeeID int64) ([]domain.RoleHistory, error)
+	Add(ctx context.Context, actor *authlib.Claims, employeeID int64, service, role string) (*domain.EmployeeRole, error)
+	Delete(ctx context.Context, actor *authlib.Claims, employeeID int64, service, role string) error
 }
 
 type AuthService interface {

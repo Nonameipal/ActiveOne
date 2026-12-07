@@ -1,5 +1,44 @@
 basePath: /
 definitions:
+  domain.EmployeeRole:
+    properties:
+      createdAt:
+        type: string
+      employeeId:
+        type: integer
+      role:
+        type: string
+      service:
+        type: string
+    type: object
+  domain.RoleHistory:
+    properties:
+      action:
+        type: string
+      changedBy:
+        type: integer
+      createdAt:
+        type: string
+      employeeId:
+        type: integer
+      id:
+        type: integer
+      role:
+        type: string
+      service:
+        type: string
+    type: object
+  domain.Service:
+    properties:
+      adminRole:
+        type: string
+      roles:
+        items:
+          type: string
+        type: array
+      service:
+        type: string
+    type: object
   dto.CreateEmployeeRequest:
     properties:
       address:
@@ -70,6 +109,12 @@ definitions:
         $ref: '#/definitions/dto.PositionResponse'
       role:
         type: string
+      roles:
+        additionalProperties:
+          items:
+            type: string
+          type: array
+        type: object
       subDepartment:
         $ref: '#/definitions/dto.SubDepartmentResponse'
       userId:
@@ -92,6 +137,11 @@ definitions:
       id:
         type: integer
       title:
+        type: string
+    type: object
+  dto.SetRoleRequest:
+    properties:
+      role:
         type: string
     type: object
   dto.SubDepartmentRequest:
@@ -209,7 +259,7 @@ paths:
       - System
   /auth/departments:
     get:
-      description: 'Доступно: super_admin.'
+      description: 'Доступно: любой авторизованный или X-Service-Key.'
       produces:
       - application/json
       responses:
@@ -296,13 +346,30 @@ paths:
       - Directories
   /auth/employees:
     get:
-      description: 'Все сотрудники по 20 на страницу, сортировка по ID. Доступно:
-        super_admin.'
+      description: |-
+        По 20 на страницу, сортировка по ID. С logins — все найденные (до 100) без страниц, включая деактивированных. С search или service — только активные.
+        Доступно: super_admin, X-Service-Key и админы сервисов (у них в roles только роли их сервиса).
       parameters:
       - description: Номер страницы, с 1
         in: query
         name: page
         type: integer
+      - description: 'Логины через запятую: HKamilov,AAliev'
+        in: query
+        name: logins
+        type: string
+      - description: 'Только сотрудники с ролью в сервисе: post, currency, onboarding'
+        in: query
+        name: service
+        type: string
+      - description: 'Роли через запятую, вместе с service: currency_control,currency_controller'
+        in: query
+        name: roles
+        type: string
+      - description: Часть имени, фамилии или логина
+        in: query
+        name: search
+        type: string
       produces:
       - application/json
       responses:
@@ -433,6 +500,149 @@ paths:
       summary: Изменить сотрудника
       tags:
       - Employees
+  /auth/employees/{id}/roles:
+    get:
+      description: super_admin и X-Service-Key видят все роли, админ сервиса — только
+        роли своего сервиса.
+      parameters:
+      - description: ID сотрудника
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/domain.EmployeeRole'
+            type: array
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/response.CommonError'
+      security:
+      - BearerAuth: []
+      - ServiceKey: []
+      summary: Роли сотрудника
+      tags:
+      - Roles
+  /auth/employees/{id}/roles/{service}:
+    post:
+      consumes:
+      - application/json
+      description: Добавляет роль к уже имеющимся; повторная выдача ничего не меняет.
+        super_admin — любую роль. Админ сервиса — роли своего сервиса, кроме adminRole,
+        и не меняет роли другого админа. Роль попадает в токен при следующем обновлении.
+      parameters:
+      - description: ID сотрудника
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 'Сервис: post, currency, onboarding'
+        in: path
+        name: service
+        required: true
+        type: string
+      - description: Роль
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.SetRoleRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/domain.EmployeeRole'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/response.CommonError'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/response.CommonError'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/response.CommonError'
+      security:
+      - BearerAuth: []
+      - ServiceKey: []
+      summary: Выдать роль в сервисе
+      tags:
+      - Roles
+  /auth/employees/{id}/roles/{service}/{role}:
+    delete:
+      description: Права те же, что при выдаче роли.
+      parameters:
+      - description: ID сотрудника
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 'Сервис: post, currency, onboarding'
+        in: path
+        name: service
+        required: true
+        type: string
+      - description: Роль
+        in: path
+        name: role
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/response.CommonError'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/response.CommonError'
+      security:
+      - BearerAuth: []
+      - ServiceKey: []
+      summary: Снять роль в сервисе
+      tags:
+      - Roles
+  /auth/employees/{id}/roles/history:
+    get:
+      description: Кто, когда и какую роль выдал (added) или снял (removed), новые
+        записи первыми. changedBy = null — изменение через X-Service-Key.
+      parameters:
+      - description: ID сотрудника
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/domain.RoleHistory'
+            type: array
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/response.CommonError'
+      security:
+      - BearerAuth: []
+      - ServiceKey: []
+      summary: История ролей сотрудника
+      tags:
+      - Roles
   /auth/login:
     post:
       consumes:
@@ -517,7 +727,7 @@ paths:
       - Employees
   /auth/positions:
     get:
-      description: 'Доступно: super_admin.'
+      description: 'Доступно: любой авторизованный или X-Service-Key.'
       produces:
       - application/json
       responses:
@@ -625,9 +835,29 @@ paths:
       summary: Обновить access-токен
       tags:
       - Auth
+  /auth/roles:
+    get:
+      description: 'adminRole выдаёт только super_admin. Доступно: любой авторизованный
+        или X-Service-Key.'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/domain.Service'
+            type: array
+      security:
+      - BearerAuth: []
+      - ServiceKey: []
+      summary: Сервисы и их роли
+      tags:
+      - Roles
   /auth/sub-departments:
     get:
-      description: 'Все подотделы или подотделы одного отдела. Доступно: super_admin.'
+      description: 'Все подотделы или подотделы одного отдела. Доступно: любой авторизованный
+        или X-Service-Key.'
       parameters:
       - description: ID отдела
         in: query
