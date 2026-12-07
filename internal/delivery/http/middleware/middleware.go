@@ -12,7 +12,6 @@ import (
 	"ActiveOne/internal/logger"
 )
 
-// RecoverMiddleware перехватывает панику в хендлере, чтобы сервер не падал.
 func RecoverMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		defer func() {
@@ -34,9 +33,6 @@ func RecoverMiddleware(next http.Handler) http.Handler {
 	})
 }
 
-// OriginCheckMiddleware защищает эндпоинты, которые работают по cookie (refresh, logout),
-// от запросов с чужих сайтов (CSRF). Пропускает запросы без Origin (не из браузера)
-// и запросы с доменов из AUTH_ALLOWED_ORIGINS. Если список пуст, проверка выключена.
 func OriginCheckMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		origin := r.Header.Get("Origin")
@@ -50,9 +46,6 @@ func OriginCheckMiddleware(next http.Handler) http.Handler {
 	})
 }
 
-// GetClientIP берёт IP из X-Forwarded-For только если запрос пришёл от доверенного прокси
-// (gateway из TRUSTED_PROXIES). Иначе заголовок мог подставить сам клиент, и rate limit
-// по IP обходился бы подменой заголовка.
 func GetClientIP(r *http.Request) string {
 	remoteIP, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
@@ -65,7 +58,6 @@ func GetClientIP(r *http.Request) string {
 	if forwarded == "" {
 		return remoteIP
 	}
-	// Берём последний адрес: его добавил наш gateway, остальные мог прислать клиент.
 	parts := strings.Split(forwarded, ",")
 	clientIP := strings.TrimSpace(parts[len(parts)-1])
 	if net.ParseIP(clientIP) == nil {

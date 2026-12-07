@@ -5,7 +5,7 @@ import (
 	"net/http"
 )
 
-const maxBodyBytes = 10 << 20 // 10 МБ
+const maxBodyBytes = 10 << 20 
 
 type CommonError struct {
 	Error string `json:"error"`
